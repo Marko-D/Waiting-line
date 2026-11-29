@@ -49,6 +49,12 @@ header.top { display: flex; flex-wrap: wrap; align-items: center; justify-conten
 .settings h3 { margin: 8px 0 0 }
 .top-acts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
 .fs { display: inline-flex; align-items: center; gap: 6px; background: var(--surface) }
+.setgrid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start }
+.toggle { display: flex; gap: 10px; align-items: flex-start; cursor: pointer }
+.toggle input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--signal); flex: none }
+.field select { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 14px; width: 100% }
+.field input[type=range] { padding: 0; border: 0; background: none; accent-color: var(--signal) }
+@media (max-width: 760px) { .setgrid { grid-template-columns: minmax(0, 1fr) } }
 .danger-zone { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px }
 .btn.danger { background: transparent; color: var(--signal); border: 1px solid var(--signal) }
 nav.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px }
@@ -144,6 +150,7 @@ details summary { cursor: pointer; font-weight: 700 }
         <a href="#take" data-view="take">Take a number</a>
         <a href="#display" data-view="display">Now serving</a>
         <a href="#staff" data-view="staff">Staff</a>
+        <a href="#settings" data-view="settings" id="setTab">Settings</a>
       </nav>
       <button class="btn ghost sm fs" id="fsBtn" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span id="fsLabel">Full screen</span></button>
     </div>
@@ -184,7 +191,7 @@ details summary { cursor: pointer; font-weight: 700 }
       <div class="side">
         <div class="boardlist"><span class="label">Also being served</span><div id="alsoList"><div class="empty">Nobody else right now.</div></div></div>
         <div class="boardlist"><span class="label">Next up</span><div id="nextList"><div class="empty">The line is empty.</div></div></div>
-        <div class="inline"><button class="btn ghost sm" id="soundBtn" type="button">Turn on chime</button></div>
+        <button class="btn signal sm" id="soundUnlock" type="button" hidden>Tap to turn on sound</button>
       </div>
     </div>
   </section>
@@ -221,10 +228,16 @@ details summary { cursor: pointer; font-weight: 700 }
           </div>
           <p class="empty" style="margin:0">Clearing today’s line removes everyone still waiting or being served, and their tickets show as removed. Tap twice to confirm.</p>
         </div>
-        <details>
-          <summary>Settings</summary>
-          <form class="settings" id="cfgForm">
-            <h3 class="label">Your brand</h3>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="v-settings" hidden>
+    <div class="setgrid">
+      <div class="panel">
+          <h2>Your brand</h2>
+          <form class="settings" id="cfgForm" style="margin:0">
             <div class="field"><label class="label" for="cfgName">Business name</label><input id="cfgName" maxlength="60" placeholder="e.g. Dr. Petrova’s Clinic"></div>
             <div class="field"><label class="label" for="cfgTag">Tagline (optional)</label><input id="cfgTag" maxlength="80" placeholder="e.g. Family medicine · Walk-ins welcome"></div>
             <div class="field"><label class="label" for="cfgHead">Welcome headline</label><input id="cfgHead" maxlength="80" placeholder="Get in line without standing in line"></div>
@@ -241,7 +254,17 @@ details summary { cursor: pointer; font-weight: 700 }
             <div class="inline"><button class="btn sm" type="submit">Save settings</button></div>
             <p class="empty" style="margin:0">Numbers start again at 001 every day. Wait times use today’s real service times once a few customers are done.</p>
           </form>
-        </details>
+      </div>
+      <div class="panel">
+        <h2>Sound</h2>
+        <p class="empty" style="margin:0">Saved on this device only, so the waiting-room TV, the door tablet and each staff phone can be set up differently. Customers’ phones always ring when their number is called.</p>
+        <label class="toggle" for="sndDisplay"><input type="checkbox" id="sndDisplay"><span>Play a sound on the <b>Now serving</b> screen when a number is called</span></label>
+        <label class="toggle" for="sndStaff"><input type="checkbox" id="sndStaff"><span>Play a sound on the <b>Staff</b> screen when someone joins the line</span></label>
+        <div class="field"><label class="label" for="sndTone">Sound</label>
+          <select id="sndTone"><option value="chime">Chime (two notes)</option><option value="bell">Bell</option><option value="beep">Beep (three short)</option></select></div>
+        <div class="field"><label class="label" for="sndVol">Volume <span id="sndVolOut"></span></label><input id="sndVol" type="range" min="0" max="100" step="5"></div>
+        <div class="inline"><button class="btn ghost sm" type="button" id="sndTest">Play test sound</button></div>
+        <p class="empty" style="margin:0">Browsers only play sound after someone taps the page once. On a TV, tap “Tap to turn on sound” after opening Now serving.</p>
       </div>
     </div>
   </section>
@@ -261,18 +284,23 @@ const today = () => { const d = new Date(); return d.getFullYear() + "-" + Strin
 const TAB = "tab-" + Math.random().toString(36).slice(2);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 
-let isStaff = false;
+let isStaff = false, audio = null;
+const sndVolSaved = (() => { try { return localStorage.getItem("snd-vol"); } catch { return null; } })();
+const snd = (() => { const g = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  return { display: g("snd-display") !== "0", staff: g("snd-staff") === "1", tone: g("snd-tone") || "chime", vol: sndVolSaved === null ? 70 : Number(sndVolSaved) }; })();
 let db = null, canWrite = null, tickets = [], cfg = {}, day = today(), loaded = false;
 let toastT;
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
 function status(msg, warn) { const s = $("status"); if (!msg) { s.hidden = true; return; } s.textContent = msg; s.className = "note" + (warn ? " warn" : ""); s.hidden = false; s.style.marginBottom = "18px"; }
 
 /* ---------- routing ---------- */
-const VIEWS = ["take", "display", "staff"];
+const VIEWS = ["take", "display", "staff", "settings"];
 function route() { let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "take";
   if (!isStaff) v = "take";
   // In full screen, tabs show only on the Staff screen, so kiosks and TVs stay clean.
   $("tabs").hidden = !isStaff || (!!document.fullscreenElement && v !== "staff");
+  $("setTab").hidden = !!document.fullscreenElement;
+  updateUnlock();
   VIEWS.forEach(x => $("v-" + x).hidden = x !== v);
   document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (v === "display") keepAwake(); }
@@ -418,7 +446,7 @@ async function recall() { const m = myCurrent(); if (!m) return; try { await db.
 function writeError(err) {
   const c = err && err.code;
   if (c === "invalid_argument") { canWrite = false; status("You can view this line, but your access level doesn’t allow changes. Ask the owner to share it with you as a Contributor or Editor.", true); render(); }
-  else if (c === "quota_exceeded") toast("Storage is full. Delete earlier days’ tickets in Staff → Settings.");
+  else if (c === "quota_exceeded") toast("Storage is full. Delete earlier days’ tickets on the Staff screen.");
   else if (c === "busy") toast("Lots of people are joining at once. Tap again in a moment.");
   else toast("That didn’t go through. Check your connection and try again.");
 }
@@ -480,12 +508,30 @@ async function clearOld() {
 }
 
 /* ---------- sound, wake lock, fullscreen ---------- */
-let audio = null, chimeOn = false, lastCallSeen = 0, myLastStatus = null;
-function ensureAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} }
-function chime() { if (!audio) return; try { const t0 = audio.currentTime; [880, 660].forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain();
-  o.frequency.value = f; o.type = "sine"; g.gain.setValueAtTime(0.0001, t0 + i * .35); g.gain.exponentialRampToValueAtTime(0.35, t0 + i * .35 + .02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * .35 + .6);
-  o.connect(g).connect(audio.destination); o.start(t0 + i * .35); o.stop(t0 + i * .35 + .65); }); } catch {} }
-$("soundBtn").addEventListener("click", () => { ensureAudio(); chimeOn = !chimeOn; $("soundBtn").textContent = chimeOn ? "Chime on" : "Turn on chime"; if (chimeOn) chime(); });
+let lastCallSeen = 0, myLastStatus = null, lastJoinN = 0;
+function updateUnlock() { const b = document.getElementById("soundUnlock"); if (b) b.hidden = !(snd.display && (!audio || audio.state !== "running")); }
+function ensureAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const p = audio.resume(); if (p && p.then) p.then(updateUnlock, updateUnlock); } catch {} updateUnlock(); }
+function chime(tone = snd.tone) {
+  if (!audio) return; const vol = Math.max(0, Math.min(1, snd.vol / 100)) * .5; if (vol <= 0) return;
+  try { const t0 = audio.currentTime + .02;
+    const note = (f, start, dur, type, k = 1) => { const o = audio.createOscillator(), g = audio.createGain(); o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0 + start); g.gain.exponentialRampToValueAtTime(vol * k, t0 + start + .015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dur);
+      o.connect(g).connect(audio.destination); o.start(t0 + start); o.stop(t0 + start + dur + .05); };
+    if (tone === "bell") { note(523.25, 0, 1.8, "sine"); note(1046.5, 0, 1.2, "sine", .5); note(1568, 0, .7, "sine", .25); }
+    else if (tone === "beep") { [0, .22, .44].forEach(s => note(1000, s, .14, "square", .35)); }
+    else { note(880, 0, .6, "sine"); note(660, .35, .7, "sine"); }
+  } catch {}
+}
+document.addEventListener("pointerdown", ensureAudio);
+$("soundUnlock").addEventListener("click", () => { ensureAudio(); setTimeout(() => chime(), 60); });
+const saveSnd = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+$("sndDisplay").checked = snd.display; $("sndStaff").checked = snd.staff; $("sndTone").value = snd.tone; $("sndVol").value = snd.vol; $("sndVolOut").textContent = snd.vol + "%";
+$("sndDisplay").addEventListener("change", (e) => { snd.display = e.target.checked; saveSnd("snd-display", snd.display ? "1" : "0"); updateUnlock(); });
+$("sndStaff").addEventListener("change", (e) => { snd.staff = e.target.checked; saveSnd("snd-staff", snd.staff ? "1" : "0"); });
+$("sndTone").addEventListener("change", (e) => { snd.tone = e.target.value; saveSnd("snd-tone", snd.tone); ensureAudio(); setTimeout(() => chime(), 60); });
+$("sndVol").addEventListener("input", (e) => { snd.vol = Number(e.target.value); $("sndVolOut").textContent = snd.vol + "%"; saveSnd("snd-vol", String(snd.vol)); });
+$("sndVol").addEventListener("change", () => { ensureAudio(); setTimeout(() => chime(), 60); });
+$("sndTest").addEventListener("click", () => { ensureAudio(); setTimeout(() => chime(), 60); });
 const FS_MSG = "Full screen isn’t available here. Use your browser’s full-screen option.";
 $("fsBtn").addEventListener("click", () => {
   try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
@@ -506,7 +552,10 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && lo
 function onTicketsChanged() {
   const latest = called()[0];
   const newest = latest ? latest.calledAt : 0;
-  if (lastCallSeen && newest > lastCallSeen) { if (location.hash === "#display") { const b = $("nowBox"); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); if (chimeOn) chime(); } }
+  if (lastCallSeen && newest > lastCallSeen) { if (location.hash === "#display") { const b = $("nowBox"); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); if (snd.display) chime(); } }
+  const maxN = tickets.reduce((m, t) => Math.max(m, t.n || 0), 0);
+  if (lastJoinN && maxN > lastJoinN && location.hash === "#staff" && snd.staff) chime();
+  lastJoinN = Math.max(lastJoinN, maxN) || maxN || -1;
   lastCallSeen = Math.max(lastCallSeen, newest) || newest || 1;
   const id = myTicketId(); const me = id && tickets.find(t => t.id === id);
   if (me && myLastStatus === "waiting" && me.status === "called") { chime(); try { navigator.vibrate?.([300, 150, 300]); } catch {} }
