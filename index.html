@@ -1,4 +1,5 @@
 <title>Waiting Line</title>
+<meta name="description" content="Take a number and see your place in line.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
@@ -55,6 +56,8 @@ header.top { display: flex; flex-wrap: wrap; align-items: center; justify-conten
 .field select { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 14px; width: 100% }
 .field input[type=range] { padding: 0; border: 0; background: none; accent-color: var(--signal) }
 @media (max-width: 760px) { .setgrid { grid-template-columns: minmax(0, 1fr) } }
+.foot { max-width: 1040px; margin: 28px auto 0; display: flex; gap: 12px; justify-content: center; font-size: 13px; color: var(--muted) }
+.foot a { color: var(--muted) }
 .danger-zone { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px }
 .btn.danger { background: transparent; color: var(--signal); border: 1px solid var(--signal) }
 nav.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px }
@@ -264,6 +267,23 @@ nav.tabs svg { flex: none }
     </div>
   </section>
 
+  <!-- STAFF SIGN-IN -->
+  <section id="v-login" hidden>
+    <div class="panel" style="max-width:420px;margin:0 auto">
+      <h2 id="loginTitle">Staff sign in</h2>
+      <form id="loginForm" class="settings" style="margin:0">
+        <div class="field"><label class="label" for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="username" required></div>
+        <div class="field"><label class="label" for="loginPass">Password</label><input id="loginPass" type="password" autocomplete="current-password" required></div>
+        <button class="btn signal" type="submit" id="loginBtn">Sign in</button>
+      </form>
+      <div id="loginSignedIn" class="settings" style="margin:0" hidden>
+        <p style="margin:0" id="loginWho"></p>
+        <div class="inline"><button class="btn ghost sm" type="button" id="signOutBtn">Sign out</button><a class="btn ghost sm" href="#take" style="text-decoration:none">Back</a></div>
+      </div>
+      <p class="empty" style="margin:0">Staff accounts are added by the owner in Supabase. Customers don’t need to sign in.</p>
+    </div>
+  </section>
+
   <!-- SETTINGS -->
   <section id="v-settings" hidden>
     <div class="setgrid">
@@ -294,7 +314,7 @@ nav.tabs svg { flex: none }
                 <option value="pt">Português (Portuguese)</option><option value="nl">Nederlands (Dutch)</option><option value="pl">Polski (Polish)</option><option value="ru">Русский (Russian)</option>
               </select></div>
             <p class="empty" style="margin:0">Use {number}, {station} and {name} in the text. Example in Macedonian: “Број {number}, повелете во {station}.”</p>
-            <div class="inline"><button class="btn sm" type="submit">Save settings</button></div>
+            <div class="inline"><button class="btn sm" type="submit">Save settings</button><button class="btn ghost sm" type="button" id="signOut2">Sign out</button></div>
             <p class="empty" style="margin:0">Numbers start again at 001 every day. Wait times use today’s real service times once a few customers are done.</p>
           </form>
       </div>
@@ -326,8 +346,10 @@ nav.tabs svg { flex: none }
     </div>
   </section>
 </div>
+<footer class="foot" id="foot"><a href="#login" id="staffLink">Staff sign in</a><span id="staffWho" hidden></span></footer>
 <div class="toast" id="toast" hidden></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 (() => {
 const $ = (id) => document.getElementById(id);
@@ -347,15 +369,16 @@ const voice = (() => { const g = (k) => { try { return localStorage.getItem(k); 
 const sndVolSaved = (() => { try { return localStorage.getItem("snd-vol"); } catch { return null; } })();
 const snd = (() => { const g = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   return { display: g("snd-display") !== "0", staff: g("snd-staff") === "1", tone: g("snd-tone") || "chime", vol: sndVolSaved === null ? 70 : Number(sndVolSaved) }; })();
-let db = null, canWrite = null, tickets = [], cfg = {}, day = today(), loaded = false;
+let db = null, sb = null, session = null, canWrite = null, tickets = [], names = {}, cfg = {}, day = today(), loaded = false;
 let toastT;
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
 function status(msg, warn) { const s = $("status"); if (!msg) { s.hidden = true; return; } s.textContent = msg; s.className = "note" + (warn ? " warn" : ""); s.hidden = false; s.style.marginBottom = "18px"; }
 
 /* ---------- routing ---------- */
-const VIEWS = ["take", "display", "staff", "settings"];
+const VIEWS = ["take", "display", "staff", "settings", "login"];
 function route() { let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "take";
-  if (!isStaff) v = "take";
+  if (!isStaff && v !== "login") v = "take";
+  const fs = !!document.fullscreenElement; $("foot").hidden = fs || v === "login";
   // In full screen, tabs show only on the Staff screen, so kiosks and TVs stay clean.
   $("tabs").hidden = !isStaff || (!!document.fullscreenElement && v !== "staff");
   $("setTab").hidden = !!document.fullscreenElement;
@@ -428,7 +451,8 @@ function qrow(t, right, i) {
 function ago(ts) { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); return m < 1 ? "just now" : m + " min ago"; }
 
 /* ---------- my ticket (customer) ---------- */
-function myTicketId() { const id = store.get("tan-ticket"); return id && id.startsWith(day) ? id : null; }
+function myTicket() { try { const m = JSON.parse(store.get("wl-ticket") || "null"); return m && m.day === day ? m : null; } catch { return null; } }
+function myTicketId() { const m = myTicket(); return m ? m.id : null; }
 function renderMine() {
   const box = $("myTicketBox"); const id = myTicketId(); const t = id && tickets.find(x => x.id === id);
   $("takeGrid").classList.toggle("has-ticket", !!t && t.status !== "removed" && t.status !== "cancelled");
@@ -463,53 +487,48 @@ function renderMine() {
 }
 
 /* ---------- writes ---------- */
-async function nextNumber() {
-  const ref = db.doc("counters/" + day);
-  for (let i = 0; i < 12; i++) {
-    const r = await ref.acquire({ holder: TAB, ttlMs: 1500 });
-    if (r.acquired) { const s = await ref.get(); const n = ((s.exists && s.data().last) || 0) + 1; await ref.set({ last: n, day }); return n; }
-    await sleep(250 + Math.random() * 400);
-  }
-  throw { code: "busy" };
-}
+const ERR = (e) => e && (e.message || e.error_description || e.code) ? e : { message: String(e) };
+async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw ERR(error); return data; }
 async function takeNumber(e) {
-  e.preventDefault(); if (!db) return;
+  e.preventDefault(); if (!sb) return;
   const btn = $("takeBtn"); btn.disabled = true; btn.textContent = "Printing your ticket…";
   try {
-    const n = await nextNumber(); const id = day + "-" + pad(n);
-    await db.doc("tickets/" + id).set({ day, n, name: $("custName").value.trim().slice(0, 40), status: "waiting", createdAt: Date.now(), calledAt: 0, doneAt: 0, station: "" });
-    store.set("tan-ticket", id); $("custName").value = ""; toast("You’re number " + num(n)); ensureAudio();
+    const name = $("custName").value.trim().slice(0, 40);
+    const rows = await rpc("take_number", { p_day: day, p_name: name }); const r = Array.isArray(rows) ? rows[0] : rows;
+    if (!r) throw { message: "no ticket" };
+    store.set("wl-ticket", JSON.stringify({ id: String(r.ticket_id), token: r.ticket_token, day, name }));
+    $("custName").value = ""; toast("You’re number " + num(r.ticket_n)); ensureAudio(); await refetch();
   } catch (err) { writeError(err); }
   finally { btn.disabled = false; render(); }
 }
-async function leaveQueue() { const id = myTicketId(); if (!id) return; await setStatus(id, "cancelled"); store.set("tan-ticket", null); toast("You left the line"); }
+async function leaveQueue() { const m = myTicket(); if (!m) return;
+  try { await rpc("cancel_ticket", { p_id: Number(m.id), p_token: m.token }); store.set("wl-ticket", null); toast("You left the line"); await refetch(); } catch (err) { writeError(err); } }
 async function setStatus(id, s) {
-  try { const patch = { status: s }; if (s === "done" || s === "noshow") patch.doneAt = Date.now(); await db.doc("tickets/" + id).update(patch); }
+  try { const patch = { status: s }; if (s === "done" || s === "noshow" || s === "removed") patch.done_at = new Date().toISOString();
+    const { error } = await sb.from("tickets").update(patch).eq("id", Number(id)); if (error) throw ERR(error); await refetch(); }
   catch (err) { writeError(err); }
 }
 function stationName() { return $("station").value.trim() || "the counter"; }
 function myCurrent() { const st = stationName(); return called().find(t => t.station === st && t.calledBy === TAB) || called().find(t => t.station === st); }
 async function callTicket(preferId) {
-  const mine = myCurrent(); if (mine) await setStatus(mine.id, "done");
-  const list = waiting(); const order = preferId ? [list.find(t => t.id === preferId), ...list].filter(Boolean) : list;
-  for (const t of order) {
-    const ref = db.doc("tickets/" + t.id);
-    try {
-      const r = await ref.acquire({ holder: TAB, ttlMs: 1500 }); if (!r.acquired) continue;
-      const s = await ref.get(); if (!s.exists || s.data().status !== "waiting") continue;
-      await ref.update({ status: "called", station: stationName(), calledAt: Date.now(), calledBy: TAB });
-      toast("Called " + num(t.n) + " to " + stationName()); return;
-    } catch (err) { writeError(err); return; }
-  }
-  if (order.length) toast("Someone else just called that ticket. Try again.");
+  const mine = myCurrent();
+  try {
+    const r = await rpc("call_ticket", { p_day: day, p_station: stationName(), p_by: TAB, p_id: preferId ? Number(preferId) : null, p_finish: mine ? Number(mine.id) : null });
+    const row = Array.isArray(r) ? r[0] : r;
+    if (row && row.id) toast("Called " + num(row.n) + " to " + stationName());
+    else toast(preferId ? "Someone else just called that ticket." : "No one is waiting.");
+    await refetch();
+  } catch (err) { writeError(err); }
 }
-async function recall() { const m = myCurrent(); if (!m) return; try { await db.doc("tickets/" + m.id).update({ calledAt: Date.now() }); toast("Called " + num(m.n) + " again"); } catch (e) { writeError(e); } }
+async function recall() { const m = myCurrent(); if (!m) return;
+  try { const { error } = await sb.from("tickets").update({ called_at: new Date().toISOString() }).eq("id", Number(m.id)); if (error) throw ERR(error); toast("Called " + num(m.n) + " again"); await refetch(); }
+  catch (e) { writeError(e); } }
 function writeError(err) {
-  const c = err && err.code;
-  if (c === "invalid_argument") { canWrite = false; status("You can view this line, but your access level doesn’t allow changes. Ask the owner to share it with you as a Contributor or Editor.", true); render(); }
-  else if (c === "quota_exceeded") toast("Storage is full. Delete earlier days’ tickets on the Staff screen.");
-  else if (c === "busy") toast("Lots of people are joining at once. Tap again in a moment.");
+  const msg = (err && (err.message || "")) + "";
+  if (/not staff|permission|row-level|42501|JWT/i.test(msg)) { toast("Only signed-in staff can do that. Sign in again."); }
+  else if (/too many/i.test(msg)) toast("The line is full for today.");
   else toast("That didn’t go through. Check your connection and try again.");
+  console.warn(err);
 }
 /* ---------- white-label brand ---------- */
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -546,25 +565,24 @@ $("cfgLogo").addEventListener("change", (e) => {
 });
 $("logoRemove").addEventListener("click", () => { pendingLogo = ""; showLogoPreview(""); });
 async function saveCfg(e) {
-  e.preventDefault(); if (!db) return;
+  e.preventDefault(); if (!sb || !isStaff) return;
   const color = $("cfgColor").value;
   const next = { name: $("cfgName").value.trim().slice(0, 60), tagline: $("cfgTag").value.trim().slice(0, 80), headline: $("cfgHead").value.trim().slice(0, 80),
     color: HEX.test(color) ? color : "", prefix: $("cfgPrefix").value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 3),
     stationWord: $("cfgStation").value.trim().slice(0, 16), minutes: Math.min(240, Math.max(1, Number($("cfgMin").value) || 15)),
     announce: $("cfgAnnounce").value.trim().slice(0, 160), lang: $("cfgLang").value,
     logo: pendingLogo !== undefined ? pendingLogo : (okLogo(cfg.logo) ? cfg.logo : "") };
-  try { await db.doc("config/main").set(next); pendingLogo = undefined; toast("Settings saved"); } catch (err) { writeError(err); }
+  try { const { error } = await sb.from("config").update({ data: next, updated_at: new Date().toISOString() }).eq("id", 1); if (error) throw ERR(error);
+    pendingLogo = undefined; cfg = next; render(); toast("Settings saved"); } catch (err) { writeError(err); }
 }
 async function clearOld() {
-  if (!db || !isStaff) return; const btn = $("clearOld");
+  if (!sb || !isStaff) return; const btn = $("clearOld");
   if (btn.dataset.armed !== "1") { btn.dataset.armed = "1"; btn.textContent = "Tap again to delete"; setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Delete earlier days’ tickets"; }, 4000); return; }
   btn.disabled = true;
   try {
-    const old = await db.collection("tickets").where("day", "<", day).limit(500).get();
-    for (const d of old.docs) await db.doc("tickets/" + d.id).delete();
-    const oc = await db.collection("counters").where("day", "<", day).limit(500).get();
-    for (const d of oc.docs) await db.doc("counters/" + d.id).delete();
-    toast("Deleted " + old.size + " old ticket" + (old.size === 1 ? "" : "s"));
+    const { data, error } = await sb.from("tickets").delete().lt("day", day).select("id"); if (error) throw ERR(error);
+    await sb.from("counters").delete().lt("day", day);
+    const k = (data || []).length; toast("Deleted " + k + " old ticket" + (k === 1 ? "" : "s"));
   } catch (err) { writeError(err); }
   btn.disabled = false; btn.dataset.armed = ""; btn.textContent = "Delete earlier days’ tickets";
 }
@@ -633,7 +651,7 @@ document.addEventListener("pointerdown", primeSpeech);
 function refreshVoiceUI() {
   const eng = $("vEngine");
   eng.replaceChildren(h("option", { value: "device" }, "This device’s voice" + (hasDeviceVoice ? "" : " (not supported here)")));
-  CLAUDE_VOICES.forEach(([v, l]) => { const o = h("option", { value: v }, "Claude voice: " + l); o.disabled = !claudeOk(); eng.append(o); });
+  if (claudeOk()) CLAUDE_VOICES.forEach(([v, l]) => eng.append(h("option", { value: v }, "Claude voice: " + l)));
   eng.value = voice.engine !== "device" && claudeOk() ? voice.engine : "device";
   $("vDevWrap").hidden = eng.value !== "device";
   const vs = hasDeviceVoice ? window.speechSynthesis.getVoices() : []; const lang = (cfg.lang || "").toLowerCase();
@@ -644,8 +662,7 @@ function refreshVoiceUI() {
   const hint = [];
   if (!hasDeviceVoice) hint.push("This browser has no built-in voice.");
   else if (lang && vs.length && !list.length) hint.push("This device has no voice for the chosen language, so it uses its default voice. Adding that language’s voice in the device’s settings fixes this.");
-  hint.push(claudeOk() ? "Claude voices sound more natural but can take the screen out of full screen while speaking; the device voice keeps full screen."
-                       : "Claude voices aren’t available in this browser, so the device voice is used.");
+  hint.push("Voices come from this device. For a more natural voice or another language, add voices in the device’s speech settings.");
   $("vHint").textContent = hint.join(" ");
 }
 if (hasDeviceVoice) try { window.speechSynthesis.addEventListener("voiceschanged", refreshVoiceUI); } catch {}
@@ -672,10 +689,10 @@ $("fsBtn").addEventListener("click", () => {
     if (!p) toast(FS_MSG); else p.catch(() => toast(FS_MSG)); } catch { toast(FS_MSG); } });
 document.addEventListener("fullscreenchange", () => { $("fsLabel").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; route(); });
 async function clearToday() {
-  if (!db || !isStaff) return; const btn = $("clearToday");
+  if (!sb || !isStaff) return; const btn = $("clearToday");
   if (btn.dataset.armed !== "1") { btn.dataset.armed = "1"; btn.textContent = "Tap again to clear"; setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Clear today’s line"; }, 4000); return; }
   btn.disabled = true; const open = tickets.filter(t => t.status === "waiting" || t.status === "called");
-  try { for (const t of open) await db.doc("tickets/" + t.id).update({ status: "removed", doneAt: Date.now() }); toast(open.length ? "Cleared " + open.length + " from the line" : "The line was already empty"); }
+  try { const { error } = await sb.from("tickets").update({ status: "removed", done_at: new Date().toISOString() }).eq("day", day).in("status", ["waiting", "called"]); if (error) throw ERR(error); await refetch(); toast(open.length ? "Cleared " + open.length + " from the line" : "The line was already empty"); }
   catch (err) { writeError(err); }
   btn.disabled = false; btn.dataset.armed = ""; btn.textContent = "Clear today’s line";
 }
@@ -707,35 +724,84 @@ $("cfgForm").addEventListener("submit", saveCfg);
 $("clearOld").addEventListener("click", clearOld);
 $("station").value = store.get("tan-station") || "";
 $("station").addEventListener("input", () => { store.set("tan-station", $("station").value.trim()); render(); });
-setInterval(() => { if (today() !== day) { day = today(); subscribe(); } render(); }, 30000);
+setInterval(render, 30000);
 render();
 
-let unsubT = null, unsubC = null;
-function subscribe() {
-  if (unsubT) unsubT(); if (unsubC) unsubC();
-  const timer = setTimeout(() => { if (!loaded) status("Can’t reach the line right now. It will appear as soon as the connection comes back.", true); }, 10000);
-  unsubT = db.collection("tickets").where("day", "==", day).onSnapshot(snap => {
-    tickets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    if (!snap.metadata.fromCache) { loaded = true; clearTimeout(timer); if (canWrite !== false) status(null); }
+/* ---------- Supabase: load, live updates, sign-in ---------- */
+const ms = (v) => v ? Date.parse(v) || 0 : 0;
+const mapT = (r) => ({ id: String(r.id), day: r.day, n: r.n, status: r.status, station: r.station || "", calledBy: r.called_by || "",
+  createdAt: ms(r.created_at), calledAt: ms(r.called_at), doneAt: ms(r.done_at), name: names[r.id] || "" });
+let fetching = null, again = false;
+async function refetch() {
+  if (!sb) return; if (fetching) { again = true; return fetching; }
+  fetching = (async () => {
+    const { data, error } = await sb.from("tickets").select("id,day,n,status,station,called_by,created_at,called_at,done_at").eq("day", day).order("n");
+    if (error) throw error;
+    if (isStaff && data.length) { const r = await sb.from("ticket_private").select("ticket_id,name").in("ticket_id", data.map(x => x.id)); if (!r.error) (r.data || []).forEach(x => names[x.ticket_id] = x.name); }
+    const mine = myTicket();
+    tickets = data.map(mapT).map(t => (!t.name && mine && mine.id === t.id) ? { ...t, name: mine.name } : t);
+    if (!loaded) { loaded = true; status(null); }
     onTicketsChanged(); render();
-  }, err => { clearTimeout(timer); status(err.code === "revoked" ? "This line is no longer available to you." : "The line stopped updating. Reload the page to reconnect.", true); });
-  unsubC = db.doc("config/main").onSnapshot(s => { cfg = s.exists ? s.data() : {};
-    const fill = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
-    fill("cfgName", cfg.name || ""); fill("cfgTag", cfg.tagline || ""); fill("cfgHead", cfg.headline || "");
-    fill("cfgPrefix", cfg.prefix || ""); fill("cfgStation", cfg.stationWord || ""); fill("cfgMin", cfg.minutes || "");
-    fill("cfgColor", HEX.test(cfg.color || "") ? cfg.color : "#d42a3f");
-    fill("cfgAnnounce", cfg.announce || ""); fill("cfgLang", cfg.lang || ""); refreshVoiceUI();
-    if (pendingLogo === undefined) showLogoPreview(cfg.logo);
-    render(); }, () => {});
+  })().catch(err => { if (!loaded) status("Can’t reach the line right now. It will appear as soon as the connection comes back.", true); console.warn(err); })
+     .finally(() => { fetching = null; if (again) { again = false; refetch(); } });
+  return fetching;
 }
+function applyCfg(data) {
+  cfg = data || {};
+  const fill = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  fill("cfgName", cfg.name || ""); fill("cfgTag", cfg.tagline || ""); fill("cfgHead", cfg.headline || "");
+  fill("cfgPrefix", cfg.prefix || ""); fill("cfgStation", cfg.stationWord || ""); fill("cfgMin", cfg.minutes || "");
+  fill("cfgColor", HEX.test(cfg.color || "") ? cfg.color : "#d42a3f");
+  fill("cfgAnnounce", cfg.announce || ""); fill("cfgLang", cfg.lang || ""); refreshVoiceUI();
+  if (pendingLogo === undefined) showLogoPreview(cfg.logo);
+  render();
+}
+async function loadCfg() { const { data } = await sb.from("config").select("data").eq("id", 1).maybeSingle(); applyCfg(data && data.data); }
+let channel = null;
+function subscribe() {
+  if (channel) sb.removeChannel(channel);
+  channel = sb.channel("line-" + day)
+    .on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: "day=eq." + day }, () => refetch())
+    .on("postgres_changes", { event: "*", schema: "public", table: "config" }, (p) => applyCfg(p.new && p.new.data))
+    .subscribe();
+  refetch(); loadCfg();
+}
+// Safety net if the live connection drops: refresh every 15 s, and when the screen wakes up.
+setInterval(() => { if (sb && !document.hidden) refetch(); }, 15000);
+document.addEventListener("visibilitychange", () => { if (sb && !document.hidden) refetch(); });
+
+async function checkStaff() {
+  const { data: { session: s0 } } = await sb.auth.getSession(); session = s0;
+  let ok = false; if (session) { try { ok = !!(await rpc("is_staff", {})); } catch {} }
+  isStaff = ok;
+  const email = session && session.user ? session.user.email : "";
+  $("staffLink").hidden = !!session; $("staffWho").hidden = !session;
+  $("staffWho").textContent = session ? (ok ? "Signed in as " + email : email + " is not on the staff list") : "";
+  $("loginForm").hidden = !!session; $("loginSignedIn").hidden = !session;
+  $("loginTitle").textContent = session ? (ok ? "You’re signed in" : "Not a staff account") : "Staff sign in";
+  $("loginWho").textContent = session ? (ok ? "Signed in as " + email + "." : email + " isn’t on the staff list. Ask the owner to add it.") : "";
+  route(); refetch();
+}
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); if (!sb) return; const btn = $("loginBtn"); btn.disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email: $("loginEmail").value.trim(), password: $("loginPass").value });
+  btn.disabled = false;
+  if (error) { toast("Wrong email or password."); return; }
+  $("loginPass").value = ""; await checkStaff(); if (isStaff) location.hash = "#staff";
+});
+const signOut = async () => { if (!sb) return; await sb.auth.signOut(); names = {}; await checkStaff(); location.hash = "#take"; toast("Signed out"); };
+$("signOutBtn").addEventListener("click", signOut); $("signOut2").addEventListener("click", signOut);
 
 (async () => {
-  claude.use("tts").then(t => { tts = t; refreshVoiceUI(); }).catch(() => {});
-  db = await claude.use("db");
-  if (!db) { status("The live line isn’t available in this view. Sign in to claude.ai and open this page from its link to take a number or manage the line.", true); render(); return; }
-  try { const user = await claude.use("user"); if (user) { const c = await user.can("data.write"); if (c === false) { canWrite = false; status("You can watch the line here. To take numbers or call customers, ask the owner for Contributor access.", true); } else if (c === true) canWrite = true;
-    isStaff = !!((await user.canEdit()) || (await user.isOwner())); route(); } } catch {}
-  subscribe(); render();
+  let conf = null;
+  try { const r = await fetch("/api/config", { cache: "no-store" }); if (r.ok) conf = await r.json(); } catch {}
+  if (!conf || !conf.url || !conf.anonKey || !window.supabase) {
+    status("This app isn’t connected to its database yet. Add SUPABASE_URL and SUPABASE_ANON_KEY in the Vercel project settings, then redeploy.", true); render(); return; }
+  sb = window.supabase.createClient(conf.url, conf.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  db = sb; canWrite = true;
+  sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT" || ev === "TOKEN_REFRESHED") checkStaff(); });
+  await checkStaff(); subscribe();
+  setInterval(() => { if (today() !== day) { day = today(); subscribe(); } }, 30000);
 })();
 })();
 </script>
