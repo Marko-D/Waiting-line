@@ -271,7 +271,8 @@ function status(msg, warn) { const s = $("status"); if (!msg) { s.hidden = true;
 const VIEWS = ["take", "display", "staff"];
 function route() { let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "take";
   if (!isStaff) v = "take";
-  $("tabs").hidden = !isStaff;
+  // In full screen, tabs show only on the Staff screen, so kiosks and TVs stay clean.
+  $("tabs").hidden = !isStaff || (!!document.fullscreenElement && v !== "staff");
   VIEWS.forEach(x => $("v-" + x).hidden = x !== v);
   document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (v === "display") keepAwake(); }
@@ -489,7 +490,7 @@ const FS_MSG = "Full screen isn’t available here. Use your browser’s full-sc
 $("fsBtn").addEventListener("click", () => {
   try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
     if (!p) toast(FS_MSG); else p.catch(() => toast(FS_MSG)); } catch { toast(FS_MSG); } });
-document.addEventListener("fullscreenchange", () => { $("fsLabel").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; });
+document.addEventListener("fullscreenchange", () => { $("fsLabel").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; route(); });
 async function clearToday() {
   if (!db || !isStaff) return; const btn = $("clearToday");
   if (btn.dataset.armed !== "1") { btn.dataset.armed = "1"; btn.textContent = "Tap again to clear"; setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Clear today’s line"; }, 4000); return; }
