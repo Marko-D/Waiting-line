@@ -1,0 +1,554 @@
+<title>Waiting Line</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one app shell, three views (Take / Display / Staff) switched by hash; the paper ticket is the signature object. */
+:root {
+  --bg: #EDF0F3; --surface: #FFFFFF; --ink: #141920; --muted: #5A6472; --line: #D3D9E0;
+  --signal: #D42A3F; --signal-ink: #FFFFFF; --signal-soft: #FBE3E6;
+  --go: #1C8656; --go-soft: #DDF3E8; --warn: #A86A12;
+  --f-num: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+  --f-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1116; --surface: #171B22; --ink: #ECEFF3; --muted: #98A1AE; --line: #2A313B;
+  --signal: #F04A5C; --signal-ink: #FFFFFF; --signal-soft: #3A1A20;
+  --go: #3CCB86; --go-soft: #133024; --warn: #EDB04A; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0E1116; --surface: #171B22; --ink: #ECEFF3; --muted: #98A1AE; --line: #2A313B;
+  --signal: #F04A5C; --signal-ink: #FFFFFF; --signal-soft: #3A1A20;
+  --go: #3CCB86; --go-soft: #133024; --warn: #EDB04A; color-scheme: dark }
+
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { min-height: 100% }
+body { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px; }
+button, input { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px }
+.wrap { max-width: 1040px; margin: 0 auto }
+
+header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-block: 18px 22px }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0 }
+.brand-mark { width: 40px; height: 40px; flex: none; border-radius: 9px; background: var(--signal); color: var(--signal-ink); overflow: hidden;
+  display: grid; place-items: center; font: 900 20px/1 var(--f-num) }
+.brand-mark.has-logo { background: transparent }
+.brand-mark img { width: 100%; height: 100%; object-fit: contain }
+.brand-text { min-width: 0 }
+.brand-name { font-weight: 700; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere }
+.brand-tag { font-size: 13px; color: var(--muted); overflow-wrap: anywhere }
+.logo-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
+.logo-prev { width: 56px; height: 56px; border-radius: 10px; border: 1px dashed var(--line); display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: 12px }
+.logo-prev img { width: 100%; height: 100%; object-fit: contain }
+.field input[type=color] { padding: 4px; height: 46px }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px }
+.settings h3 { margin: 8px 0 0 }
+.top-acts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+.fs { display: inline-flex; align-items: center; gap: 6px; background: var(--surface) }
+.danger-zone { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px }
+.btn.danger { background: transparent; color: var(--signal); border: 1px solid var(--signal) }
+nav.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px }
+nav.tabs a { text-decoration: none; color: var(--muted); font-weight: 600; font-size: 14px; padding: 7px 14px; border-radius: 999px }
+nav.tabs a[aria-current="page"] { background: var(--ink); color: var(--bg) }
+
+.note { border: 1px solid var(--line); background: var(--surface); border-radius: var(--r); padding: 14px 16px; color: var(--muted); font-size: 14px }
+.note.warn { border-color: var(--warn); color: var(--ink) }
+.label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.num { font-family: var(--f-num); font-weight: 900; line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: .01em }
+
+.btn { border: 0; border-radius: 12px; padding: 14px 20px; font-weight: 700; background: var(--ink); color: var(--bg); transition: transform .08s }
+.btn:active { transform: translateY(1px) }
+.btn:disabled { opacity: .45; cursor: not-allowed }
+.btn.signal { background: var(--signal); color: var(--signal-ink) }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line) }
+.btn.sm { padding: 8px 12px; font-size: 14px; border-radius: 9px }
+.field { display: grid; gap: 6px }
+.field input { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 14px; width: 100% }
+
+/* ---- The ticket ---- */
+.ticket { position: relative; background: var(--signal); color: var(--signal-ink); border-radius: 10px; padding: 26px 28px 22px;
+  -webkit-mask: radial-gradient(circle 11px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 11px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat; }
+.ticket .t-head { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .9 }
+.ticket .t-num { font-size: clamp(110px, 30vw, 180px); text-align: center; margin-block: 10px 6px }
+.ticket .t-perf { border-top: 2px dashed color-mix(in srgb, var(--signal-ink) 55%, transparent); margin-inline: -28px; margin-block: 12px }
+.ticket .t-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px }
+.ticket .t-foot b { display: block; font: 800 34px/1 var(--f-num) }
+.ticket.called { background: var(--go) }
+
+/* ---- Take view ---- */
+.take { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; display: grid; gap: 16px }
+.panel h2 { margin: 0; font-size: 24px; line-height: 1.2; text-wrap: balance }
+.bigstat { display: flex; gap: 28px; flex-wrap: wrap }
+.bigstat div b { display: block; font: 900 64px/1 var(--f-num) }
+.take-btn { font-size: 22px; padding: 22px; border-radius: 14px }
+.callout { font-size: 18px; font-weight: 700; text-align: center; padding-top: 4px }
+
+/* ---- Display view ---- */
+.display { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px }
+.now { background: var(--ink); color: var(--bg); border-radius: 20px; padding: 28px; display: grid; gap: 6px; align-content: start; min-height: 360px }
+.now .num { font-size: clamp(140px, 24vw, 300px); color: var(--bg) }
+.now .station { font-size: clamp(22px, 3vw, 36px); font-weight: 700 }
+.now.flash { animation: flash 1.2s ease-out 2 }
+@keyframes flash { 0%,100% { background: var(--ink) } 30% { background: var(--signal) } }
+.side { display: grid; gap: 20px; align-content: start }
+.boardlist { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: grid; gap: 10px }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 6px; border-bottom: 1px solid var(--line) }
+.row:last-child { border-bottom: 0 }
+.row .num { font-size: 44px }
+.row .sub { color: var(--muted); font-size: 14px; text-align: right; overflow-wrap: anywhere; min-width: 0 }
+.empty { color: var(--muted); font-size: 15px; padding-block: 8px }
+
+/* ---- Staff view ---- */
+.staff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px; align-items: start }
+.current { display: grid; gap: 14px }
+.current .num { font-size: 120px }
+.chips { display: flex; gap: 8px; flex-wrap: wrap }
+.chip { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--bg); color: var(--muted); border: 1px solid var(--line) }
+.chip.go { background: var(--go-soft); color: var(--go); border-color: transparent }
+.chip.sig { background: var(--signal-soft); color: var(--signal); border-color: transparent }
+.qrow { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding-block: 10px; border-bottom: 1px solid var(--line) }
+.qrow:last-child { border-bottom: 0 }
+.qrow .num { font-size: 40px }
+.qrow .who { min-width: 0; overflow-wrap: anywhere }
+.qrow .who small { display: block; color: var(--muted) }
+.qrow .acts { display: flex; gap: 6px }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
+.stats div { background: var(--bg); border-radius: 10px; padding: 12px }
+.stats b { display: block; font: 900 38px/1 var(--f-num); font-variant-numeric: tabular-nums }
+.stats span { font-size: 13px; color: var(--muted) }
+details summary { cursor: pointer; font-weight: 700 }
+.settings { display: grid; gap: 12px; margin-top: 12px }
+.inline { display: flex; gap: 10px; flex-wrap: wrap; align-items: end }
+.inline .field { flex: 1 1 180px }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg);
+  padding: 10px 16px; border-radius: 10px; font-weight: 600; font-size: 14px; max-width: calc(100vw - 32px) }
+
+@media (max-width: 760px) {
+  .take, .display, .staff { grid-template-columns: minmax(0, 1fr) }
+  .now { min-height: 0 }
+}
+@media (prefers-reduced-motion: reduce) { .now.flash { animation: none } .btn { transition: none } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="brand-mark" id="brandMark" aria-hidden="true"></div><div class="brand-text"><div class="brand-name" id="bizName">Welcome</div><div class="brand-tag" id="bizTag" hidden></div></div></div>
+    <div class="top-acts">
+      <nav class="tabs" id="tabs" aria-label="Views" hidden>
+        <a href="#take" data-view="take">Take a number</a>
+        <a href="#display" data-view="display">Now serving</a>
+        <a href="#staff" data-view="staff">Staff</a>
+      </nav>
+      <button class="btn ghost sm fs" id="fsBtn" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span id="fsLabel">Full screen</span></button>
+    </div>
+  </header>
+
+  <div id="status" class="note" hidden></div>
+
+  <!-- TAKE -->
+  <section id="v-take" hidden>
+    <div class="take">
+      <div class="panel" id="takePanel">
+        <h2 id="headline">Get in line without standing in line</h2>
+        <div class="bigstat">
+          <div><span class="label">Waiting now</span><b id="tkWaiting">–</b></div>
+          <div><span class="label">Est. wait</span><b id="tkWait">–</b></div>
+          <div><span class="label">Now serving</span><b id="tkServing">–</b></div>
+        </div>
+        <form id="takeForm" class="settings" style="margin:0">
+          <div class="field"><label class="label" for="custName">Your name (optional)</label>
+            <input id="custName" maxlength="40" autocomplete="given-name" placeholder="So we can greet you"></div>
+          <button class="btn signal take-btn" id="takeBtn" type="submit">Take a number</button>
+        </form>
+      </div>
+      <div id="myTicketBox">
+        <div class="panel"><span class="label">Your ticket</span><div class="empty">Your number will appear here. It stays on this device, so you can check how many people are ahead of you.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DISPLAY -->
+  <section id="v-display" hidden>
+    <div class="display">
+      <div class="now" id="nowBox">
+        <span class="label" style="color:inherit;opacity:.7">Now serving</span>
+        <div class="num" id="nowNum">–</div>
+        <div class="station" id="nowStation">Waiting for the first call</div>
+      </div>
+      <div class="side">
+        <div class="boardlist"><span class="label">Also being served</span><div id="alsoList"><div class="empty">Nobody else right now.</div></div></div>
+        <div class="boardlist"><span class="label">Next up</span><div id="nextList"><div class="empty">The line is empty.</div></div></div>
+        <div class="inline"><button class="btn ghost sm" id="soundBtn" type="button">Turn on chime</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STAFF -->
+  <section id="v-staff" hidden>
+    <div class="staff">
+      <div class="panel current">
+        <div class="inline">
+          <div class="field"><label class="label" for="station" id="stationLabel">Your chair / room</label><input id="station" maxlength="24" placeholder="e.g. Chair 2, Room B"></div>
+        </div>
+        <span class="label">You are serving</span>
+        <div id="curBox"><div class="empty">No one yet. Press Call next.</div></div>
+        <button class="btn signal take-btn" id="callBtn" type="button">Call next</button>
+        <div class="inline" id="curActs" hidden>
+          <button class="btn ghost sm" id="recallBtn" type="button">Call again</button>
+          <button class="btn ghost sm" id="doneBtn" type="button">Mark done</button>
+          <button class="btn ghost sm" id="noshowBtn" type="button">No-show</button>
+        </div>
+        <div class="stats">
+          <div><b id="stWaiting">0</b><span>waiting</span></div>
+          <div><b id="stServed">0</b><span>served today</span></div>
+          <div><b id="stAvg">–</b><span>avg. minutes</span></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h2>The line</h2><span class="label" id="dayLabel"></span></div>
+        <div id="queueList"><div class="empty">No one is waiting. Customers join from the “Take a number” tab on a phone or a tablet at the door.</div></div>
+        <div class="danger-zone">
+          <span class="label">Clear</span>
+          <div class="inline">
+            <button class="btn danger sm" type="button" id="clearToday">Clear today’s line</button>
+            <button class="btn ghost sm" type="button" id="clearOld">Delete earlier days’ tickets</button>
+          </div>
+          <p class="empty" style="margin:0">Clearing today’s line removes everyone still waiting or being served, and their tickets show as removed. Tap twice to confirm.</p>
+        </div>
+        <details>
+          <summary>Settings</summary>
+          <form class="settings" id="cfgForm">
+            <h3 class="label">Your brand</h3>
+            <div class="field"><label class="label" for="cfgName">Business name</label><input id="cfgName" maxlength="60" placeholder="e.g. Dr. Petrova’s Clinic"></div>
+            <div class="field"><label class="label" for="cfgTag">Tagline (optional)</label><input id="cfgTag" maxlength="80" placeholder="e.g. Family medicine · Walk-ins welcome"></div>
+            <div class="field"><label class="label" for="cfgHead">Welcome headline</label><input id="cfgHead" maxlength="80" placeholder="Get in line without standing in line"></div>
+            <div class="field"><span class="label">Logo</span>
+              <div class="logo-row"><div class="logo-prev" id="logoPrev">None</div>
+                <label class="btn ghost sm" for="cfgLogo">Choose image</label><input id="cfgLogo" type="file" accept="image/*" hidden>
+                <button class="btn ghost sm" type="button" id="logoRemove">Remove</button></div></div>
+            <div class="grid2">
+              <div class="field"><label class="label" for="cfgColor">Brand colour</label><input id="cfgColor" type="color" value="#d42a3f"></div>
+              <div class="field"><label class="label" for="cfgPrefix">Ticket prefix</label><input id="cfgPrefix" maxlength="3" placeholder="e.g. A"></div>
+              <div class="field"><label class="label" for="cfgStation">Call your spots</label><input id="cfgStation" maxlength="16" placeholder="Chair, Room, Desk…"></div>
+              <div class="field"><label class="label" for="cfgMin">Minutes per customer</label><input id="cfgMin" type="number" min="1" max="240" placeholder="15"></div>
+            </div>
+            <div class="inline"><button class="btn sm" type="submit">Save settings</button></div>
+            <p class="empty" style="margin:0">Numbers start again at 001 every day. Wait times use today’s real service times once a few customers are done.</p>
+          </form>
+        </details>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+const $ = (id) => document.getElementById(id);
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); }
+  for (const k of kids.flat()) if (k != null) e.append(k instanceof Node ? k : String(k)); return e; };
+const pad = (n) => String(n).padStart(3, "0");
+const num = (n) => (cfg.prefix || "") + pad(n);
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
+const TAB = "tab-" + Math.random().toString(36).slice(2);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+
+let isStaff = false;
+let db = null, canWrite = null, tickets = [], cfg = {}, day = today(), loaded = false;
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+function status(msg, warn) { const s = $("status"); if (!msg) { s.hidden = true; return; } s.textContent = msg; s.className = "note" + (warn ? " warn" : ""); s.hidden = false; s.style.marginBottom = "18px"; }
+
+/* ---------- routing ---------- */
+const VIEWS = ["take", "display", "staff"];
+function route() { let v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "take";
+  if (!isStaff) v = "take";
+  $("tabs").hidden = !isStaff;
+  VIEWS.forEach(x => $("v-" + x).hidden = x !== v);
+  document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  if (v === "display") keepAwake(); }
+window.addEventListener("hashchange", route); route();
+
+/* ---------- derived ---------- */
+const waiting = () => tickets.filter(t => t.status === "waiting").sort((a, b) => a.n - b.n);
+const called = () => tickets.filter(t => t.status === "called").sort((a, b) => b.calledAt - a.calledAt);
+const done = () => tickets.filter(t => t.status === "done");
+function avgMinutes() {
+  const d = done().filter(t => t.calledAt && t.doneAt).map(t => (t.doneAt - t.calledAt) / 60000).filter(m => m > 0.3 && m < 240);
+  if (d.length >= 3) return d.reduce((a, b) => a + b, 0) / d.length;
+  return Number(cfg.minutes) || 15;
+}
+function stations() { return Math.max(1, new Set(called().map(t => t.station)).size); }
+function estWait(ahead) { return Math.round(ahead * avgMinutes() / stations()); }
+const fmtWait = (m) => m <= 0 ? "Now" : m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " m";
+
+/* ---------- render ---------- */
+function render() {
+  applyBrand();
+  const W = waiting(), C = called();
+  const latest = C[0];
+  // take
+  $("tkWaiting").textContent = loaded ? W.length : "–";
+  $("tkWait").textContent = loaded ? fmtWait(estWait(W.length)) : "–";
+  $("tkServing").textContent = latest ? num(latest.n) : "–";
+  $("takeBtn").disabled = !db || canWrite === false;
+  renderMine();
+  // display
+  $("nowNum").textContent = latest ? num(latest.n) : "–";
+  $("nowStation").textContent = latest ? (latest.station ? "Please go to " + latest.station : "Please come in") : "Waiting for the first call";
+  const also = $("alsoList"); also.replaceChildren();
+  C.slice(1, 6).forEach(t => also.append(h("div", { class: "row" }, h("span", { class: "num" }, num(t.n)), h("span", { class: "sub" }, t.station || ""))));
+  if (C.length < 2) also.append(h("div", { class: "empty" }, "Nobody else right now."));
+  const next = $("nextList"); next.replaceChildren();
+  W.slice(0, 6).forEach((t, i) => next.append(h("div", { class: "row" }, h("span", { class: "num" }, num(t.n)), h("span", { class: "sub" }, i === 0 ? "next" : "~" + fmtWait(estWait(i))))));
+  if (!W.length) next.append(h("div", { class: "empty" }, "The line is empty."));
+  // staff
+  $("dayLabel").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  $("stWaiting").textContent = W.length; $("stServed").textContent = done().length;
+  $("stAvg").textContent = done().length ? Math.round(avgMinutes()) : "–";
+  const mine = myCurrent();
+  const cur = $("curBox"); cur.replaceChildren();
+  if (mine) cur.append(h("div", { class: "num" }, num(mine.n)), h("div", { class: "chips" },
+      h("span", { class: "chip go" }, "Called " + ago(mine.calledAt)), mine.name ? h("span", { class: "chip" }, mine.name) : null));
+  else cur.append(h("div", { class: "empty" }, W.length ? "Ready when you are. Press Call next." : "No one yet. Press Call next when someone joins."));
+  $("curActs").hidden = !mine;
+  $("callBtn").textContent = mine ? "Done, call next" : "Call next";
+  const staffOff = !db || canWrite === false || !isStaff;
+  ["clearToday", "clearOld"].forEach(id => $(id).disabled = staffOff);
+  ["callBtn", "recallBtn", "doneBtn", "noshowBtn"].forEach(id => $(id).disabled = staffOff || (id === "callBtn" && !W.length && !mine));
+  const q = $("queueList"); q.replaceChildren();
+  const others = C.filter(t => t !== mine);
+  others.forEach(t => q.append(qrow(t, h("span", { class: "chip go" }, "at " + (t.station || "a station")))));
+  W.forEach((t, i) => q.append(qrow(t, h("span", { class: "acts" },
+    h("button", { class: "btn ghost sm", type: "button", onclick: () => callTicket(t.id) , ...(staffOff ? { disabled: "" } : {}) }, "Call"),
+    h("button", { class: "btn ghost sm", type: "button", "aria-label": "Remove " + num(t.n), onclick: () => setStatus(t.id, "removed"), ...(staffOff ? { disabled: "" } : {}) }, "Remove")), i)));
+  if (!W.length && !others.length) q.append(h("div", { class: "empty" }, "No one is waiting. Customers join from the “Take a number” tab on a phone or a tablet at the door."));
+}
+function qrow(t, right, i) {
+  return h("div", { class: "qrow" }, h("span", { class: "num" }, num(t.n)),
+    h("div", { class: "who" }, t.name || "Guest", h("small", {}, t.status === "waiting" ? "joined " + ago(t.createdAt) + (i === 0 ? " · next" : "") : "being served")), right);
+}
+function ago(ts) { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); return m < 1 ? "just now" : m + " min ago"; }
+
+/* ---------- my ticket (customer) ---------- */
+function myTicketId() { const id = store.get("tan-ticket"); return id && id.startsWith(day) ? id : null; }
+function renderMine() {
+  const box = $("myTicketBox"); const id = myTicketId(); const t = id && tickets.find(x => x.id === id);
+  if (!t || t.status === "removed" || t.status === "cancelled") {
+    box.replaceChildren(h("div", { class: "panel" }, h("span", { class: "label" }, "Your ticket"),
+      h("div", { class: "empty" }, t ? "Your ticket was removed from the line. Take a new number if you still need to be seen." : "Your number will appear here. It stays on this device, so you can check how many people are ahead of you.")));
+    return;
+  }
+  const W = waiting(); const ahead = W.filter(x => x.n < t.n).length;
+  const name = cfg.name || "";
+  let callout, foot;
+  if (t.status === "waiting") {
+    callout = ahead === 0 ? "You’re next" : ahead + (ahead === 1 ? " person" : " people") + " ahead of you";
+    foot = [h("div", {}, "Ahead of you", h("b", {}, ahead)), h("div", {}, "Est. wait", h("b", {}, fmtWait(estWait(ahead))))];
+  } else if (t.status === "called") {
+    callout = "It’s your turn" + (t.station ? ": go to " + t.station : "");
+    foot = [h("div", {}, "Called", h("b", {}, new Date(t.calledAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))), h("div", {}, "Where", h("b", {}, t.station || "Front desk"))];
+  } else {
+    callout = t.status === "noshow" ? "You were called but missed your turn. Please see the front desk." : "All done. Thanks for visiting.";
+    foot = [h("div", {}, "Joined", h("b", {}, new Date(t.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))), h("div", {}, "Status", h("b", {}, t.status === "noshow" ? "Missed" : "Done"))];
+  }
+  const tk = h("div", { class: "ticket" + (t.status === "called" ? " called" : ""), role: "status", "aria-live": "polite" },
+    h("div", { class: "t-head" }, h("span", {}, name), h("span", {}, new Date(t.createdAt).toLocaleDateString())),
+    h("div", { class: "num t-num" }, num(t.n)),
+    h("div", { class: "callout" }, callout),
+    h("div", { class: "t-perf" }), h("div", { class: "t-foot" }, foot));
+  const acts = h("div", { class: "inline", style: "margin-top:14px" });
+  if (t.status === "waiting") acts.append(h("button", { class: "btn ghost sm", type: "button", onclick: leaveQueue }, "Leave the line"));
+  else if (t.status !== "called") acts.append(h("button", { class: "btn ghost sm", type: "button", onclick: () => { store.set("tan-ticket", null); render(); } }, "Clear ticket"));
+  box.replaceChildren(tk, acts);
+  $("takeBtn").textContent = t.status === "waiting" || t.status === "called" ? "Take another number" : "Take a number";
+}
+
+/* ---------- writes ---------- */
+async function nextNumber() {
+  const ref = db.doc("counters/" + day);
+  for (let i = 0; i < 12; i++) {
+    const r = await ref.acquire({ holder: TAB, ttlMs: 1500 });
+    if (r.acquired) { const s = await ref.get(); const n = ((s.exists && s.data().last) || 0) + 1; await ref.set({ last: n, day }); return n; }
+    await sleep(250 + Math.random() * 400);
+  }
+  throw { code: "busy" };
+}
+async function takeNumber(e) {
+  e.preventDefault(); if (!db) return;
+  const btn = $("takeBtn"); btn.disabled = true; btn.textContent = "Printing your ticket…";
+  try {
+    const n = await nextNumber(); const id = day + "-" + pad(n);
+    await db.doc("tickets/" + id).set({ day, n, name: $("custName").value.trim().slice(0, 40), status: "waiting", createdAt: Date.now(), calledAt: 0, doneAt: 0, station: "" });
+    store.set("tan-ticket", id); $("custName").value = ""; toast("You’re number " + num(n)); ensureAudio();
+  } catch (err) { writeError(err); }
+  finally { btn.disabled = false; render(); }
+}
+async function leaveQueue() { const id = myTicketId(); if (!id) return; await setStatus(id, "cancelled"); store.set("tan-ticket", null); toast("You left the line"); }
+async function setStatus(id, s) {
+  try { const patch = { status: s }; if (s === "done" || s === "noshow") patch.doneAt = Date.now(); await db.doc("tickets/" + id).update(patch); }
+  catch (err) { writeError(err); }
+}
+function stationName() { return $("station").value.trim() || "the counter"; }
+function myCurrent() { const st = stationName(); return called().find(t => t.station === st && t.calledBy === TAB) || called().find(t => t.station === st); }
+async function callTicket(preferId) {
+  const mine = myCurrent(); if (mine) await setStatus(mine.id, "done");
+  const list = waiting(); const order = preferId ? [list.find(t => t.id === preferId), ...list].filter(Boolean) : list;
+  for (const t of order) {
+    const ref = db.doc("tickets/" + t.id);
+    try {
+      const r = await ref.acquire({ holder: TAB, ttlMs: 1500 }); if (!r.acquired) continue;
+      const s = await ref.get(); if (!s.exists || s.data().status !== "waiting") continue;
+      await ref.update({ status: "called", station: stationName(), calledAt: Date.now(), calledBy: TAB });
+      toast("Called " + num(t.n) + " to " + stationName()); return;
+    } catch (err) { writeError(err); return; }
+  }
+  if (order.length) toast("Someone else just called that ticket. Try again.");
+}
+async function recall() { const m = myCurrent(); if (!m) return; try { await db.doc("tickets/" + m.id).update({ calledAt: Date.now() }); toast("Called " + num(m.n) + " again"); } catch (e) { writeError(e); } }
+function writeError(err) {
+  const c = err && err.code;
+  if (c === "invalid_argument") { canWrite = false; status("You can view this line, but your access level doesn’t allow changes. Ask the owner to share it with you as a Contributor or Editor.", true); render(); }
+  else if (c === "quota_exceeded") toast("Storage is full. Delete earlier days’ tickets in Staff → Settings.");
+  else if (c === "busy") toast("Lots of people are joining at once. Tap again in a moment.");
+  else toast("That didn’t go through. Check your connection and try again.");
+}
+/* ---------- white-label brand ---------- */
+const HEX = /^#[0-9a-f]{6}$/i;
+let pendingLogo; // undefined = unchanged, "" = removed, data URL = new
+function inkFor(hex) { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+  return (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]) > 0.4 ? "#111418" : "#FFFFFF"; }
+const okLogo = (s) => typeof s === "string" && /^data:image\/(png|jpeg|webp|gif);base64,/.test(s);
+function applyBrand() {
+  const r = document.documentElement.style;
+  if (HEX.test(cfg.color || "")) { r.setProperty("--signal", cfg.color); r.setProperty("--signal-ink", inkFor(cfg.color)); r.setProperty("--signal-soft", "color-mix(in srgb, " + cfg.color + " 16%, var(--surface))"); }
+  else ["--signal", "--signal-ink", "--signal-soft"].forEach(p => r.removeProperty(p));
+  const name = cfg.name || "Welcome";
+  $("bizName").textContent = name; document.title = cfg.name || "Waiting Line";
+  $("bizTag").textContent = cfg.tagline || ""; $("bizTag").hidden = !cfg.tagline;
+  $("headline").textContent = cfg.headline || "Get in line without standing in line";
+  const mark = $("brandMark"); const logo = okLogo(cfg.logo) ? cfg.logo : null;
+  if (mark.dataset.src !== (logo || name)) { mark.dataset.src = logo || name; mark.replaceChildren(logo ? h("img", { src: logo, alt: "" }) : (cfg.name ? cfg.name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase() : "#")); mark.classList.toggle("has-logo", !!logo); }
+  const w = (cfg.stationWord || "").trim();
+  $("stationLabel").textContent = w ? "Your " + w.toLowerCase() : "Your chair / room";
+  $("station").placeholder = w ? "e.g. " + w + " 1" : "e.g. Chair 2, Room B";
+}
+function showLogoPreview(src) { const p = $("logoPrev"); p.replaceChildren(okLogo(src) ? h("img", { src, alt: "Logo preview" }) : "None"); }
+$("cfgLogo").addEventListener("change", (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (!f.type.startsWith("image/")) { toast("Choose an image file (PNG, JPG or SVG)."); return; }
+  const url = URL.createObjectURL(f); const img = new Image();
+  img.onload = () => { const s = Math.min(1, 256 / Math.max(img.width, img.height)); const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s)); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    let d = c.toDataURL("image/png"); if (d.length > 150000) d = c.toDataURL("image/webp", .85); if (d.length > 150000) d = c.toDataURL("image/jpeg", .8);
+    if (d.length > 200000) { toast("That image is too detailed. Try a simpler logo."); return; }
+    pendingLogo = d; showLogoPreview(d); toast("Logo ready. Press Save settings."); };
+  img.onerror = () => { URL.revokeObjectURL(url); toast("That image couldn’t be opened. Try a PNG or JPG."); };
+  img.src = url;
+});
+$("logoRemove").addEventListener("click", () => { pendingLogo = ""; showLogoPreview(""); });
+async function saveCfg(e) {
+  e.preventDefault(); if (!db) return;
+  const color = $("cfgColor").value;
+  const next = { name: $("cfgName").value.trim().slice(0, 60), tagline: $("cfgTag").value.trim().slice(0, 80), headline: $("cfgHead").value.trim().slice(0, 80),
+    color: HEX.test(color) ? color : "", prefix: $("cfgPrefix").value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 3),
+    stationWord: $("cfgStation").value.trim().slice(0, 16), minutes: Math.min(240, Math.max(1, Number($("cfgMin").value) || 15)),
+    logo: pendingLogo !== undefined ? pendingLogo : (okLogo(cfg.logo) ? cfg.logo : "") };
+  try { await db.doc("config/main").set(next); pendingLogo = undefined; toast("Settings saved"); } catch (err) { writeError(err); }
+}
+async function clearOld() {
+  if (!db || !isStaff) return; const btn = $("clearOld");
+  if (btn.dataset.armed !== "1") { btn.dataset.armed = "1"; btn.textContent = "Tap again to delete"; setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Delete earlier days’ tickets"; }, 4000); return; }
+  btn.disabled = true;
+  try {
+    const old = await db.collection("tickets").where("day", "<", day).limit(500).get();
+    for (const d of old.docs) await db.doc("tickets/" + d.id).delete();
+    const oc = await db.collection("counters").where("day", "<", day).limit(500).get();
+    for (const d of oc.docs) await db.doc("counters/" + d.id).delete();
+    toast("Deleted " + old.size + " old ticket" + (old.size === 1 ? "" : "s"));
+  } catch (err) { writeError(err); }
+  btn.disabled = false; btn.dataset.armed = ""; btn.textContent = "Delete earlier days’ tickets";
+}
+
+/* ---------- sound, wake lock, fullscreen ---------- */
+let audio = null, chimeOn = false, lastCallSeen = 0, myLastStatus = null;
+function ensureAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} }
+function chime() { if (!audio) return; try { const t0 = audio.currentTime; [880, 660].forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = f; o.type = "sine"; g.gain.setValueAtTime(0.0001, t0 + i * .35); g.gain.exponentialRampToValueAtTime(0.35, t0 + i * .35 + .02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * .35 + .6);
+  o.connect(g).connect(audio.destination); o.start(t0 + i * .35); o.stop(t0 + i * .35 + .65); }); } catch {} }
+$("soundBtn").addEventListener("click", () => { ensureAudio(); chimeOn = !chimeOn; $("soundBtn").textContent = chimeOn ? "Chime on" : "Turn on chime"; if (chimeOn) chime(); });
+const FS_MSG = "Full screen isn’t available here. Use your browser’s full-screen option.";
+$("fsBtn").addEventListener("click", () => {
+  try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+    if (!p) toast(FS_MSG); else p.catch(() => toast(FS_MSG)); } catch { toast(FS_MSG); } });
+document.addEventListener("fullscreenchange", () => { $("fsLabel").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; });
+async function clearToday() {
+  if (!db || !isStaff) return; const btn = $("clearToday");
+  if (btn.dataset.armed !== "1") { btn.dataset.armed = "1"; btn.textContent = "Tap again to clear"; setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Clear today’s line"; }, 4000); return; }
+  btn.disabled = true; const open = tickets.filter(t => t.status === "waiting" || t.status === "called");
+  try { for (const t of open) await db.doc("tickets/" + t.id).update({ status: "removed", doneAt: Date.now() }); toast(open.length ? "Cleared " + open.length + " from the line" : "The line was already empty"); }
+  catch (err) { writeError(err); }
+  btn.disabled = false; btn.dataset.armed = ""; btn.textContent = "Clear today’s line";
+}
+$("clearToday").addEventListener("click", clearToday);
+let wake = null; async function keepAwake() { try { if (!wake && navigator.wakeLock) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => wake = null); } } catch {} }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && location.hash === "#display") keepAwake(); });
+
+function onTicketsChanged() {
+  const latest = called()[0];
+  const newest = latest ? latest.calledAt : 0;
+  if (lastCallSeen && newest > lastCallSeen) { if (location.hash === "#display") { const b = $("nowBox"); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); if (chimeOn) chime(); } }
+  lastCallSeen = Math.max(lastCallSeen, newest) || newest || 1;
+  const id = myTicketId(); const me = id && tickets.find(t => t.id === id);
+  if (me && myLastStatus === "waiting" && me.status === "called") { chime(); try { navigator.vibrate?.([300, 150, 300]); } catch {} }
+  myLastStatus = me ? me.status : null;
+}
+
+/* ---------- wiring ---------- */
+$("takeForm").addEventListener("submit", takeNumber);
+$("callBtn").addEventListener("click", () => callTicket());
+$("recallBtn").addEventListener("click", recall);
+$("doneBtn").addEventListener("click", () => { const m = myCurrent(); if (m) setStatus(m.id, "done"); });
+$("noshowBtn").addEventListener("click", () => { const m = myCurrent(); if (m) setStatus(m.id, "noshow"); });
+$("cfgForm").addEventListener("submit", saveCfg);
+$("clearOld").addEventListener("click", clearOld);
+$("station").value = store.get("tan-station") || "";
+$("station").addEventListener("input", () => { store.set("tan-station", $("station").value.trim()); render(); });
+setInterval(() => { if (today() !== day) { day = today(); subscribe(); } render(); }, 30000);
+render();
+
+let unsubT = null, unsubC = null;
+function subscribe() {
+  if (unsubT) unsubT(); if (unsubC) unsubC();
+  const timer = setTimeout(() => { if (!loaded) status("Can’t reach the line right now. It will appear as soon as the connection comes back.", true); }, 10000);
+  unsubT = db.collection("tickets").where("day", "==", day).onSnapshot(snap => {
+    tickets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!snap.metadata.fromCache) { loaded = true; clearTimeout(timer); if (canWrite !== false) status(null); }
+    onTicketsChanged(); render();
+  }, err => { clearTimeout(timer); status(err.code === "revoked" ? "This line is no longer available to you." : "The line stopped updating. Reload the page to reconnect.", true); });
+  unsubC = db.doc("config/main").onSnapshot(s => { cfg = s.exists ? s.data() : {};
+    const fill = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+    fill("cfgName", cfg.name || ""); fill("cfgTag", cfg.tagline || ""); fill("cfgHead", cfg.headline || "");
+    fill("cfgPrefix", cfg.prefix || ""); fill("cfgStation", cfg.stationWord || ""); fill("cfgMin", cfg.minutes || "");
+    fill("cfgColor", HEX.test(cfg.color || "") ? cfg.color : "#d42a3f");
+    if (pendingLogo === undefined) showLogoPreview(cfg.logo);
+    render(); }, () => {});
+}
+
+(async () => {
+  db = await claude.use("db");
+  if (!db) { status("The live line isn’t available in this view. Sign in to claude.ai and open this page from its link to take a number or manage the line.", true); render(); return; }
+  try { const user = await claude.use("user"); if (user) { const c = await user.can("data.write"); if (c === false) { canWrite = false; status("You can watch the line here. To take numbers or call customers, ask the owner for Contributor access.", true); } else if (c === true) canWrite = true;
+    isStaff = !!((await user.canEdit()) || (await user.isOwner())); route(); } } catch {}
+  subscribe(); render();
+})();
+})();
+</script>
