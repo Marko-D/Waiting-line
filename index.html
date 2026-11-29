@@ -135,9 +135,41 @@ details summary { cursor: pointer; font-weight: 700 }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg);
   padding: 10px 16px; border-radius: 10px; font-weight: 600; font-size: 14px; max-width: calc(100vw - 32px) }
 
+nav.tabs a { display: inline-flex; align-items: center; gap: 6px }
+nav.tabs svg { flex: none }
+
+/* ---- Phones and small tablets ---- */
 @media (max-width: 760px) {
-  .take, .display, .staff { grid-template-columns: minmax(0, 1fr) }
-  .now { min-height: 0 }
+  .take, .display, .staff, .setgrid { grid-template-columns: minmax(0, 1fr) }
+  .take.has-ticket #myTicketBox { order: -1 }
+  .panel { padding: 18px }
+  .now { min-height: 0; padding: 22px }
+  .now .num { font-size: clamp(110px, 34vw, 200px) }
+  .bigstat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+  .bigstat div b { font-size: 44px }
+  .take-btn { font-size: 20px; padding: 18px }
+  .current .num { font-size: 92px }
+  .qrow { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px }
+  .qrow .num { font-size: 32px }
+  .row .num { font-size: 36px }
+}
+/* Phones: tabs become a bottom bar, Call next floats above it */
+@media (max-width: 640px) {
+  header.top { padding-block: 12px 14px }
+  .brand-name { font-size: 16px }
+  .fs-label { display: none }
+  .fs { padding: 9px }
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-radius: 0; border-width: 1px 0 0; gap: 2px; justify-content: space-around;
+    padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    box-shadow: 0 -6px 20px color-mix(in srgb, var(--ink) 8%, transparent) }
+  nav.tabs a { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; min-height: 50px; padding: 6px 2px; border-radius: 10px; font-size: 11px; text-align: center; line-height: 1.15 }
+  nav.tabs a svg { width: 22px; height: 22px }
+  nav.tabs a[aria-current="page"] { background: var(--signal-soft); color: var(--signal) }
+  body.has-bottom-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) }
+  body.has-bottom-nav .toast { bottom: calc(86px + env(safe-area-inset-bottom, 0px)) }
+  body.has-bottom-nav #v-staff { padding-bottom: 84px }
+  body.has-bottom-nav #v-staff #callBtn { position: fixed; z-index: 25; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 10px 30px color-mix(in srgb, var(--ink) 28%, transparent) }
 }
 @media (prefers-reduced-motion: reduce) { .now.flash { animation: none } .btn { transition: none } }
 </style>
@@ -147,12 +179,12 @@ details summary { cursor: pointer; font-weight: 700 }
     <div class="brand"><div class="brand-mark" id="brandMark" aria-hidden="true"></div><div class="brand-text"><div class="brand-name" id="bizName">Welcome</div><div class="brand-tag" id="bizTag" hidden></div></div></div>
     <div class="top-acts">
       <nav class="tabs" id="tabs" aria-label="Views" hidden>
-        <a href="#take" data-view="take">Take a number</a>
-        <a href="#display" data-view="display">Now serving</a>
-        <a href="#staff" data-view="staff">Staff</a>
-        <a href="#settings" data-view="settings" id="setTab">Settings</a>
+        <a href="#take" data-view="take"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v2M14 11v2M14 16v1"/></svg><span>Take a number</span></a>
+        <a href="#display" data-view="display"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Now serving</span></a>
+        <a href="#staff" data-view="staff"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M17.5 19a5 5 0 0 0-2.2-4.2"/></svg><span>Staff</span></a>
+        <a href="#settings" data-view="settings" id="setTab"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Settings</span></a>
       </nav>
-      <button class="btn ghost sm fs" id="fsBtn" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span id="fsLabel">Full screen</span></button>
+      <button class="btn ghost sm fs" id="fsBtn" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span id="fsLabel" class="fs-label">Full screen</span></button>
     </div>
   </header>
 
@@ -160,7 +192,7 @@ details summary { cursor: pointer; font-weight: 700 }
 
   <!-- TAKE -->
   <section id="v-take" hidden>
-    <div class="take">
+    <div class="take" id="takeGrid">
       <div class="panel" id="takePanel">
         <h2 id="headline">Get in line without standing in line</h2>
         <div class="bigstat">
@@ -251,10 +283,22 @@ details summary { cursor: pointer; font-weight: 700 }
               <div class="field"><label class="label" for="cfgStation">Call your spots</label><input id="cfgStation" maxlength="16" placeholder="Chair, Room, Desk…"></div>
               <div class="field"><label class="label" for="cfgMin">Minutes per customer</label><input id="cfgMin" type="number" min="1" max="240" placeholder="15"></div>
             </div>
+            <h3 class="label" style="margin-top:8px">Voice announcement</h3>
+            <div class="field"><label class="label" for="cfgAnnounce">What to say</label><input id="cfgAnnounce" maxlength="160" placeholder="Number {number}, please go to {station}."></div>
+            <div class="field"><label class="label" for="cfgLang">Language</label>
+              <select id="cfgLang">
+                <option value="">Automatic</option><option value="en">English</option><option value="mk">Македонски (Macedonian)</option><option value="sr">Српски (Serbian)</option>
+                <option value="hr">Hrvatski (Croatian)</option><option value="bs">Bosanski (Bosnian)</option><option value="bg">Български (Bulgarian)</option><option value="sq">Shqip (Albanian)</option>
+                <option value="sl">Slovenščina (Slovenian)</option><option value="el">Ελληνικά (Greek)</option><option value="tr">Türkçe (Turkish)</option><option value="ro">Română (Romanian)</option>
+                <option value="de">Deutsch (German)</option><option value="fr">Français (French)</option><option value="es">Español (Spanish)</option><option value="it">Italiano (Italian)</option>
+                <option value="pt">Português (Portuguese)</option><option value="nl">Nederlands (Dutch)</option><option value="pl">Polski (Polish)</option><option value="ru">Русский (Russian)</option>
+              </select></div>
+            <p class="empty" style="margin:0">Use {number}, {station} and {name} in the text. Example in Macedonian: “Број {number}, повелете во {station}.”</p>
             <div class="inline"><button class="btn sm" type="submit">Save settings</button></div>
             <p class="empty" style="margin:0">Numbers start again at 001 every day. Wait times use today’s real service times once a few customers are done.</p>
           </form>
       </div>
+      <div class="side">
       <div class="panel">
         <h2>Sound</h2>
         <p class="empty" style="margin:0">Saved on this device only, so the waiting-room TV, the door tablet and each staff phone can be set up differently. Customers’ phones always ring when their number is called.</p>
@@ -265,6 +309,19 @@ details summary { cursor: pointer; font-weight: 700 }
         <div class="field"><label class="label" for="sndVol">Volume <span id="sndVolOut"></span></label><input id="sndVol" type="range" min="0" max="100" step="5"></div>
         <div class="inline"><button class="btn ghost sm" type="button" id="sndTest">Play test sound</button></div>
         <p class="empty" style="margin:0">Browsers only play sound after someone taps the page once. On a TV, tap “Tap to turn on sound” after opening Now serving.</p>
+      </div>
+      <div class="panel">
+        <h2>Voice announcements</h2>
+        <p class="empty" style="margin:0">Reads the number out loud when it’s called, right after the sound. The words and language are set under Your brand; the choices below are saved on this device.</p>
+        <label class="toggle" for="vDisplay"><input type="checkbox" id="vDisplay"><span>Announce on the <b>Now serving</b> screen</span></label>
+        <label class="toggle" for="vStaff"><input type="checkbox" id="vStaff"><span>Announce on the <b>Staff</b> screen (for a one-device setup)</span></label>
+        <label class="toggle" for="vTwice"><input type="checkbox" id="vTwice"><span>Say it twice</span></label>
+        <div class="field"><label class="label" for="vEngine">Voice</label><select id="vEngine"></select></div>
+        <div class="field" id="vDevWrap"><label class="label" for="vDevVoice">Device voice</label><select id="vDevVoice"></select></div>
+        <div class="field"><label class="label" for="vRate">Speed <span id="vRateOut"></span></label><input id="vRate" type="range" min="0.7" max="1.3" step="0.05"></div>
+        <div class="inline"><button class="btn ghost sm" type="button" id="vTest">Play test announcement</button></div>
+        <p class="empty" style="margin:0" id="vHint"></p>
+      </div>
       </div>
     </div>
   </section>
@@ -284,7 +341,9 @@ const today = () => { const d = new Date(); return d.getFullYear() + "-" + Strin
 const TAB = "tab-" + Math.random().toString(36).slice(2);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 
-let isStaff = false, audio = null;
+let isStaff = false, audio = null, tts = null, needTap = false;
+const voice = (() => { const g = (k) => { try { return localStorage.getItem(k); } catch { return null; } }; const r = Number(g("v-rate"));
+  return { display: g("v-display") !== "0", staff: g("v-staff") === "1", twice: g("v-twice") === "1", engine: g("v-engine") || "device", dev: g("v-dev") || "", rate: r >= 0.7 && r <= 1.3 ? r : 1 }; })();
 const sndVolSaved = (() => { try { return localStorage.getItem("snd-vol"); } catch { return null; } })();
 const snd = (() => { const g = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   return { display: g("snd-display") !== "0", staff: g("snd-staff") === "1", tone: g("snd-tone") || "chime", vol: sndVolSaved === null ? 70 : Number(sndVolSaved) }; })();
@@ -300,6 +359,7 @@ function route() { let v = VIEWS.includes(location.hash.slice(1)) ? location.has
   // In full screen, tabs show only on the Staff screen, so kiosks and TVs stay clean.
   $("tabs").hidden = !isStaff || (!!document.fullscreenElement && v !== "staff");
   $("setTab").hidden = !!document.fullscreenElement;
+  document.body.classList.toggle("has-bottom-nav", !$("tabs").hidden);
   updateUnlock();
   VIEWS.forEach(x => $("v-" + x).hidden = x !== v);
   document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -371,6 +431,7 @@ function ago(ts) { const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
 function myTicketId() { const id = store.get("tan-ticket"); return id && id.startsWith(day) ? id : null; }
 function renderMine() {
   const box = $("myTicketBox"); const id = myTicketId(); const t = id && tickets.find(x => x.id === id);
+  $("takeGrid").classList.toggle("has-ticket", !!t && t.status !== "removed" && t.status !== "cancelled");
   if (!t || t.status === "removed" || t.status === "cancelled") {
     box.replaceChildren(h("div", { class: "panel" }, h("span", { class: "label" }, "Your ticket"),
       h("div", { class: "empty" }, t ? "Your ticket was removed from the line. Take a new number if you still need to be seen." : "Your number will appear here. It stays on this device, so you can check how many people are ahead of you.")));
@@ -490,6 +551,7 @@ async function saveCfg(e) {
   const next = { name: $("cfgName").value.trim().slice(0, 60), tagline: $("cfgTag").value.trim().slice(0, 80), headline: $("cfgHead").value.trim().slice(0, 80),
     color: HEX.test(color) ? color : "", prefix: $("cfgPrefix").value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 3),
     stationWord: $("cfgStation").value.trim().slice(0, 16), minutes: Math.min(240, Math.max(1, Number($("cfgMin").value) || 15)),
+    announce: $("cfgAnnounce").value.trim().slice(0, 160), lang: $("cfgLang").value,
     logo: pendingLogo !== undefined ? pendingLogo : (okLogo(cfg.logo) ? cfg.logo : "") };
   try { await db.doc("config/main").set(next); pendingLogo = undefined; toast("Settings saved"); } catch (err) { writeError(err); }
 }
@@ -509,7 +571,7 @@ async function clearOld() {
 
 /* ---------- sound, wake lock, fullscreen ---------- */
 let lastCallSeen = 0, myLastStatus = null, lastJoinN = 0;
-function updateUnlock() { const b = document.getElementById("soundUnlock"); if (b) b.hidden = !(snd.display && (!audio || audio.state !== "running")); }
+function updateUnlock() { const b = document.getElementById("soundUnlock"); if (b) b.hidden = !(needTap || ((snd.display || voice.display) && (!audio || audio.state !== "running"))); }
 function ensureAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const p = audio.resume(); if (p && p.then) p.then(updateUnlock, updateUnlock); } catch {} updateUnlock(); }
 function chime(tone = snd.tone) {
   if (!audio) return; const vol = Math.max(0, Math.min(1, snd.vol / 100)) * .5; if (vol <= 0) return;
@@ -523,7 +585,7 @@ function chime(tone = snd.tone) {
   } catch {}
 }
 document.addEventListener("pointerdown", ensureAudio);
-$("soundUnlock").addEventListener("click", () => { ensureAudio(); setTimeout(() => chime(), 60); });
+$("soundUnlock").addEventListener("click", () => { needTap = false; ensureAudio(); setTimeout(() => chime(), 60); });
 const saveSnd = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 $("sndDisplay").checked = snd.display; $("sndStaff").checked = snd.staff; $("sndTone").value = snd.tone; $("sndVol").value = snd.vol; $("sndVolOut").textContent = snd.vol + "%";
 $("sndDisplay").addEventListener("change", (e) => { snd.display = e.target.checked; saveSnd("snd-display", snd.display ? "1" : "0"); updateUnlock(); });
@@ -532,6 +594,78 @@ $("sndTone").addEventListener("change", (e) => { snd.tone = e.target.value; save
 $("sndVol").addEventListener("input", (e) => { snd.vol = Number(e.target.value); $("sndVolOut").textContent = snd.vol + "%"; saveSnd("snd-vol", String(snd.vol)); });
 $("sndVol").addEventListener("change", () => { ensureAudio(); setTimeout(() => chime(), 60); });
 $("sndTest").addEventListener("click", () => { ensureAudio(); setTimeout(() => chime(), 60); });
+
+/* ---------- voice announcements ---------- */
+const DEFAULT_ANN = "Number {number}, please go to {station}.";
+const CLAUDE_VOICES = [["buttery", "Buttery"], ["airy", "Airy"], ["glassy", "Glassy"], ["rounded", "Rounded"]];
+const hasDeviceVoice = typeof window.speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined";
+let ttsBlocked = false, speechPrimed = false;
+const claudeOk = () => !!tts && !ttsBlocked;
+function spokenNumber(t) { const p = (cfg.prefix || "").split("").join(" "); return (p ? p + " " : "") + t.n; }
+function announceText(t) {
+  const tpl = (cfg.announce || "").trim() || DEFAULT_ANN;
+  return tpl.replace(/\{number\}/g, spokenNumber(t)).replace(/\{station\}/g, t.station || "").replace(/\{name\}/g, t.name || "")
+    .replace(/\s+([,.!?])/g, "$1").replace(/\s{2,}/g, " ").trim().slice(0, 600);
+}
+function deviceSay(text) {
+  if (!hasDeviceVoice) return;
+  try { const s = window.speechSynthesis; s.cancel(); const u = new SpeechSynthesisUtterance(text);
+    if (cfg.lang) u.lang = cfg.lang; u.rate = voice.rate; u.volume = Math.max(0.1, Math.min(1, snd.vol / 100));
+    const vs = s.getVoices(); const lang = (cfg.lang || "").toLowerCase();
+    const pick = vs.find(v => v.voiceURI === voice.dev) || (lang ? vs.find(v => (v.lang || "").toLowerCase().startsWith(lang)) : null);
+    if (pick) { u.voice = pick; u.lang = pick.lang; }
+    s.speak(u); } catch {}
+}
+async function say(text) {
+  if (voice.engine !== "device" && claudeOk()) {
+    try { await tts.speak(text, { voice: voice.engine, rate: voice.rate, ...(cfg.lang ? { language: cfg.lang } : {}) }); }
+    catch (e) { const c = e && e.code;
+      if (c === "not_granted" || c === "unavailable") { ttsBlocked = true; refreshVoiceUI(); }
+      else if (c === "no_gesture") { needTap = true; updateUnlock(); } }
+    return;
+  }
+  deviceSay(text);
+}
+function announce(t, delay) { if (!t) return; const text = announceText(t); setTimeout(() => say(voice.twice ? text + " " + text : text), delay || 0); }
+function primeSpeech() { if (speechPrimed || !hasDeviceVoice) return; speechPrimed = true;
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; window.speechSynthesis.speak(u); } catch {} }
+document.addEventListener("pointerdown", primeSpeech);
+function refreshVoiceUI() {
+  const eng = $("vEngine");
+  eng.replaceChildren(h("option", { value: "device" }, "This device’s voice" + (hasDeviceVoice ? "" : " (not supported here)")));
+  CLAUDE_VOICES.forEach(([v, l]) => { const o = h("option", { value: v }, "Claude voice: " + l); o.disabled = !claudeOk(); eng.append(o); });
+  eng.value = voice.engine !== "device" && claudeOk() ? voice.engine : "device";
+  $("vDevWrap").hidden = eng.value !== "device";
+  const vs = hasDeviceVoice ? window.speechSynthesis.getVoices() : []; const lang = (cfg.lang || "").toLowerCase();
+  const list = lang ? vs.filter(v => (v.lang || "").toLowerCase().startsWith(lang)) : vs;
+  const dv = $("vDevVoice");
+  dv.replaceChildren(h("option", { value: "" }, lang ? "Automatic (best match for the language)" : "Automatic"), ...list.map(v => h("option", { value: v.voiceURI }, v.name + " · " + v.lang)));
+  dv.value = list.some(v => v.voiceURI === voice.dev) ? voice.dev : "";
+  const hint = [];
+  if (!hasDeviceVoice) hint.push("This browser has no built-in voice.");
+  else if (lang && vs.length && !list.length) hint.push("This device has no voice for the chosen language, so it uses its default voice. Adding that language’s voice in the device’s settings fixes this.");
+  hint.push(claudeOk() ? "Claude voices sound more natural but can take the screen out of full screen while speaking; the device voice keeps full screen."
+                       : "Claude voices aren’t available in this browser, so the device voice is used.");
+  $("vHint").textContent = hint.join(" ");
+}
+if (hasDeviceVoice) try { window.speechSynthesis.addEventListener("voiceschanged", refreshVoiceUI); } catch {}
+const saveV = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+$("vDisplay").checked = voice.display; $("vStaff").checked = voice.staff; $("vTwice").checked = voice.twice;
+$("vRate").value = voice.rate; $("vRateOut").textContent = voice.rate.toFixed(2) + "×";
+$("vDisplay").addEventListener("change", e => { voice.display = e.target.checked; saveV("v-display", voice.display ? "1" : "0"); updateUnlock(); });
+$("vStaff").addEventListener("change", e => { voice.staff = e.target.checked; saveV("v-staff", voice.staff ? "1" : "0"); });
+$("vTwice").addEventListener("change", e => { voice.twice = e.target.checked; saveV("v-twice", voice.twice ? "1" : "0"); });
+$("vEngine").addEventListener("change", e => { voice.engine = e.target.value; saveV("v-engine", voice.engine); refreshVoiceUI(); });
+$("vDevVoice").addEventListener("change", e => { voice.dev = e.target.value; saveV("v-dev", voice.dev); });
+$("vRate").addEventListener("input", e => { voice.rate = Number(e.target.value); $("vRateOut").textContent = voice.rate.toFixed(2) + "×"; saveV("v-rate", String(voice.rate)); });
+$("vTest").addEventListener("click", () => {
+  ensureAudio(); needTap = false;
+  const st = $("station").value.trim() || ((cfg.stationWord || "Chair") + " 2");
+  const sample = called()[0] || { n: 12, station: st, name: "" };
+  if (voice.engine !== "device" && claudeOk()) { say(announceText(sample)); return; } // straight from the click
+  chime(); announce(sample, 700);
+});
+refreshVoiceUI();
 const FS_MSG = "Full screen isn’t available here. Use your browser’s full-screen option.";
 $("fsBtn").addEventListener("click", () => {
   try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
@@ -552,7 +686,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && lo
 function onTicketsChanged() {
   const latest = called()[0];
   const newest = latest ? latest.calledAt : 0;
-  if (lastCallSeen && newest > lastCallSeen) { if (location.hash === "#display") { const b = $("nowBox"); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); if (snd.display) chime(); } }
+  if (lastCallSeen && newest > lastCallSeen) { if (location.hash === "#display") { const b = $("nowBox"); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); if (snd.display) chime(); }
+    if (isStaff && ((location.hash === "#display" && voice.display) || (location.hash === "#staff" && voice.staff))) announce(latest, snd.display || snd.staff ? 900 : 0); }
   const maxN = tickets.reduce((m, t) => Math.max(m, t.n || 0), 0);
   if (lastJoinN && maxN > lastJoinN && location.hash === "#staff" && snd.staff) chime();
   lastJoinN = Math.max(lastJoinN, maxN) || maxN || -1;
@@ -589,11 +724,13 @@ function subscribe() {
     fill("cfgName", cfg.name || ""); fill("cfgTag", cfg.tagline || ""); fill("cfgHead", cfg.headline || "");
     fill("cfgPrefix", cfg.prefix || ""); fill("cfgStation", cfg.stationWord || ""); fill("cfgMin", cfg.minutes || "");
     fill("cfgColor", HEX.test(cfg.color || "") ? cfg.color : "#d42a3f");
+    fill("cfgAnnounce", cfg.announce || ""); fill("cfgLang", cfg.lang || ""); refreshVoiceUI();
     if (pendingLogo === undefined) showLogoPreview(cfg.logo);
     render(); }, () => {});
 }
 
 (async () => {
+  claude.use("tts").then(t => { tts = t; refreshVoiceUI(); }).catch(() => {});
   db = await claude.use("db");
   if (!db) { status("The live line isn’t available in this view. Sign in to claude.ai and open this page from its link to take a number or manage the line.", true); render(); return; }
   try { const user = await claude.use("user"); if (user) { const c = await user.can("data.write"); if (c === false) { canWrite = false; status("You can watch the line here. To take numbers or call customers, ask the owner for Contributor access.", true); } else if (c === true) canWrite = true;
